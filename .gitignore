@@ -1,0 +1,6 @@
+node_modules
+.env
+.deployed
+# your own quote files; only the example is tracked
+quotes/*
+!quotes/fortune.txt.example

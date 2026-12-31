@@ -1,0 +1,21 @@
+{
+  "name": "diglett",
+  "version": "1.0.0",
+  "private": true,
+  "description": "karma hoarding support bot",
+  "author": "mike503",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@slack/bolt": "^5.2.1",
+    "redis": "^6.4.0"
+  }
+}

@@ -1,0 +1,57 @@
+# diglett: Slack bot (Socket Mode, no ports) + redis.
+#   cp .env.example .env && $EDITOR .env
+#   ./run.sh
+# no pod: podman refuses userns_mode (below) inside one
+x-podman:
+  in_pod: false
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # "always" (not unless-stopped) so podman-restart.service starts these at boot
+  restart: always
+
+services:
+  diglett:
+    <<: *hardening
+    # local build: podman build -t localhost/diglett docker/ && DIGLETT_IMAGE=localhost/diglett
+    image: ${DIGLETT_IMAGE:-ghcr.io/mike503/diglett:latest}
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379
+    # ./quotes/<trigger>.txt -> "!<trigger>", read at startup. keep-id lets the bot's
+    # user read your files even if they are private to you.
+    volumes:
+      - ./quotes:/app/quotes:ro,z
+    userns_mode: keep-id:uid=1000,gid=1000
+    depends_on:
+      redis:
+        condition: service_healthy
+    tmpfs: [/tmp]
+    # visibility in `podman ps`; watchdog.sh is what acts on a stale heartbeat
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/healthy -mmin -2 | grep -q ."]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    mem_limit: 256m
+
+  redis:
+    <<: *hardening
+    image: docker.io/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    # AOF so karma survives restarts/crashes. Not published on any host port.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 60s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+
+volumes:
+  redis-data:

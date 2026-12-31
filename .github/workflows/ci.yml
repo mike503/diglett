@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell syntax
+        run: for f in run.sh backup.sh watchdog.sh docker/entrypoint.sh; do bash -n "$f"; done
+
+      - name: Unit tests
+        run: docker build --target test docker/
+
+      - name: Image loads the example quotes
+        run: |
+          docker build -t diglett:ci docker/
+          cp quotes/fortune.txt.example quotes/fortune.txt
+          docker run --rm -v "$PWD/quotes:/app/quotes:ro" --entrypoint node diglett:ci \
+            -e "import('/app/src/quotes.js').then(async (m) => process.exit((await m.loadQuotes('/app/quotes')).has('fortune') ? 0 : 1))"
+
+  # Container image from main, tagged with the commit and latest.
+  image-version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: image-version
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.image-version.outputs.version }}
+      latest: true

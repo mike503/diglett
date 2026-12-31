@@ -1,0 +1,6 @@
+[Unit]
+Description=diglett: remove images and build layers left behind by rebuilds
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman image prune -f

@@ -1,0 +1,8 @@
+[Unit]
+Description=diglett: restart the stack if the bot stays unhealthy
+
+[Service]
+Type=oneshot
+ExecStart=%h/diglett/watchdog.sh
+# the containers it starts must outlive this unit
+KillMode=process

@@ -1,0 +1,47 @@
+name: Release
+
+# GitHub Releases are created only from version tags (v*).
+# main stays trunk: CI validates every push; cut a release when ready.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    # ci.yml has an image job (skipped on tags); GitHub still checks its permissions
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: diglett ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          body: |
+            Image: `ghcr.io/${{ github.repository }}:${{ steps.ver.outputs.version }}` (amd64, arm64).
+
+  image:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
